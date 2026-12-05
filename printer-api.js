@@ -241,115 +241,9 @@ function getSaleCashTendering(data) {
   };
 }
 
-async function buildThermalReceipt(printer, data, totals) {
-  // Get character width from printer config
+function printStandardItemsAndTotals(printer, data, totals) {
   const charWidth = printer.config.width;
   const hideItemSku = shouldHideReceiptItemSku(data);
-
-  // Make ALL text bold throughout the receipt
-  printer.bold(true);
-
-  // Header - Organization
-  printer.alignCenter();
-  printer.setTextQuadArea(); // Make it even bigger - 2x width and 2x height
-  printer.bold(true); // Ensure bold is enabled for organization name
-
-  // Logo (base64, data URI, or URL). Fall back to text name only if logo is absent or fails.
-  let logoBuffer = null;
-  if (data.logo) {
-    try {
-      logoBuffer = await validateAndConvertImage(data.logo);
-    } catch (err) {
-      console.error('Logo render failed, falling back to text header:', err);
-    }
-  }
-
-  if (logoBuffer) {
-    await printer.printImageBuffer(logoBuffer);
-    printer.newLine();
-    printer.newLine(); // add a full blank line after logo
-  } else {
-    printer.println(data.displayName || 'Organization');
-  }
-
-  printer.invert(false); // Reset invert
-  printer.setTextNormal();
-  printer.bold(true); // Re-enable bold after setTextNormal resets it
-  printer.setTextSize(0, 0); // Set custom size (normal width, double height) for all receipt content
-
-  // BIN & VAT
-  if (data.location?.binNumber || data.binNumber) {
-    printer.println(`BIN: ${data.location?.binNumber || data.binNumber}`);
-    if (data.location?.vatFormNumber || data.vatFormNumber) {
-      printer.println(`Mushak - ${data.location.vatFormNumber || data.vatFormNumber}`);
-    }
-  }
-
-  // Address - wrap to avoid breaking words mid-line
-  if (data.location?.address) {
-    const addressLines = wrapText(data.location.address, charWidth);
-    addressLines.forEach(line => printer.println(line));
-  }
-
-  // Contact
-  if (data.location?.phone || data.location?.email) {
-    if (data.location?.phone) {
-      printer.print(data.location.phone);
-      if (data.location?.email) {
-        printer.print(', ');
-      }
-    }
-    if (data.location?.email) {
-      printer.print(data.location.email);
-    }
-    printer.newLine();
-  }
-
-  if (data.customDomain) {
-    printer.println(data.customDomain);
-  }
-
-  // Switch to left-aligned for rest of receipt
-  printer.alignLeft();
-  printer.drawLine();
-
-  // Invoice Info - Manual spacing for full width
-  printer.println(createTwoColumnLine(
-    `${(data.status !== 'Draft' && data.status !== 'Request') ? 'INVOICE' : 'QUOTATION'} ${data.invoiceNumber}`,
-    formatDate(data.createdAt),
-    charWidth
-  ));
-  printer.println(createTwoColumnLine(
-    '',
-    formatTime(data.createdAt),
-    charWidth
-  ));
-
-  // Customer
-  if (data.customer) {
-    printer.drawLine();
-    printer.println('CUSTOMER');
-
-    if (data.customer.name) printer.println(data.customer.name);
-    if (data.customer.phone) printer.println(`Phone: ${data.customer.phone}`);
-    if (data.customer.email) printer.println(`Email: ${data.customer.email}`);
-
-    if (data.customer.addresses?.length > 0) {
-      const addr = data.customer.addresses[0];
-      const addrParts = [
-        addr?.addressLine,
-        addr?.area?.label,
-        addr?.city?.label,
-        addr?.zipcode,
-        addr?.country
-      ].filter(Boolean).join(', ');
-
-      if (addrParts) {
-        printer.println(`Address: ${addrParts}`);
-      }
-    }
-  }
-
   // Items Header - Full width table
   const tableCols = getItemTableColumns(charWidth);
   printer.drawLine();
@@ -495,6 +389,139 @@ async function buildThermalReceipt(printer, data, totals) {
       ));
     }
 
+  }
+}
+
+async function buildThermalReceipt(printer, data, totals, gift = false) {
+  // Get character width from printer config
+  const charWidth = printer.config.width;
+
+  // Make ALL text bold throughout the receipt
+  printer.bold(true);
+
+  // Header - Organization
+  printer.alignCenter();
+  printer.setTextQuadArea(); // Make it even bigger - 2x width and 2x height
+  printer.bold(true); // Ensure bold is enabled for organization name
+
+  // Logo (base64, data URI, or URL). Fall back to text name only if logo is absent or fails.
+  let logoBuffer = null;
+  if (data.logo) {
+    try {
+      logoBuffer = await validateAndConvertImage(data.logo);
+    } catch (err) {
+      console.error('Logo render failed, falling back to text header:', err);
+    }
+  }
+
+  if (logoBuffer) {
+    await printer.printImageBuffer(logoBuffer);
+    printer.newLine();
+    printer.newLine(); // add a full blank line after logo
+  } else {
+    printer.println(data.displayName || 'Organization');
+  }
+
+  printer.invert(false); // Reset invert
+  printer.setTextNormal();
+  printer.bold(true); // Re-enable bold after setTextNormal resets it
+  printer.setTextSize(0, 0); // Set custom size (normal width, double height) for all receipt content
+
+  // BIN & VAT
+  if (data.location?.binNumber || data.binNumber) {
+    printer.println(`BIN: ${data.location?.binNumber || data.binNumber}`);
+    if (data.location?.vatFormNumber || data.vatFormNumber) {
+      printer.println(`Mushak - ${data.location.vatFormNumber || data.vatFormNumber}`);
+    }
+  }
+
+  // Address - wrap to avoid breaking words mid-line
+  if (data.location?.address) {
+    const addressLines = wrapText(data.location.address, charWidth);
+    addressLines.forEach(line => printer.println(line));
+  }
+
+  // Contact
+  if (data.location?.phone || data.location?.email) {
+    if (data.location?.phone) {
+      printer.print(data.location.phone);
+      if (data.location?.email) {
+        printer.print(', ');
+      }
+    }
+    if (data.location?.email) {
+      printer.print(data.location.email);
+    }
+    printer.newLine();
+  }
+
+  if (data.customDomain) {
+    printer.println(data.customDomain);
+  }
+
+  // Switch to left-aligned for rest of receipt
+  printer.alignLeft();
+  printer.drawLine();
+
+  // Invoice Info - Manual spacing for full width
+  printer.println(createTwoColumnLine(
+    `${(data.status !== 'Draft' && data.status !== 'Request') ? 'INVOICE' : 'QUOTATION'} ${data.invoiceNumber}`,
+    formatDate(data.createdAt),
+    charWidth
+  ));
+  printer.println(createTwoColumnLine(
+    '',
+    formatTime(data.createdAt),
+    charWidth
+  ));
+
+  if (gift) {
+    printer.println('Order as gift');
+    if (data.scheduledDelivery) {
+      wrapText('Scheduled Delivery: ' + data.scheduledDelivery, charWidth).forEach(line => printer.println(line));
+    }
+    if (data.helpline) printer.println('Helpline: ' + data.helpline);
+  }
+
+  // Customer
+  if (data.customer) {
+    printer.drawLine();
+    printer.println('CUSTOMER');
+
+    if (data.customer.name) printer.println(data.customer.name);
+    if (data.customer.phone) printer.println(`Phone: ${data.customer.phone}`);
+    if (data.customer.email) printer.println(`Email: ${data.customer.email}`);
+
+    if (data.customer.addresses?.length > 0) {
+      const addr = data.customer.addresses[0];
+      const addrParts = [
+        addr?.addressLine,
+        addr?.area?.label,
+        addr?.city?.label,
+        addr?.zipcode,
+        addr?.country
+      ].filter(Boolean).join(', ');
+
+      if (addrParts) {
+        printer.println(`Address: ${addrParts}`);
+      }
+    }
+  }
+
+  if (gift) {
+    printer.drawLine();
+    printer.println(createTwoColumnLine('Item', 'Qty', charWidth));
+    printer.drawLine();
+    data.items.forEach((item, index) => {
+      const name = [item.itemSku, item.variantName, item.itemName].filter(Boolean).join(' - ');
+      const quantity = String(item.quantity ?? 0);
+      const lines = wrapText(`${index + 1}. ${name}`, charWidth - quantity.length - 1);
+      printer.println(createTwoColumnLine(lines.shift() || '', quantity, charWidth));
+      lines.forEach(line => printer.println(line));
+    });
+    printer.drawLine();
+  } else {
+    printStandardItemsAndTotals(printer, data, totals);
   }
 
   // Notes
@@ -1206,7 +1233,7 @@ async function startApi(webContents) {
  * 3. Development: Send to TCP emulator (ZplEscPrinter on port 8100)
  * 4. Production: Use printer.printDirect with RAW type to send to Windows printer name
  */
-  api.post('/print-thermal', async (req, res) => {
+  api.post(['/print-thermal', '/print-thermal-gift'], async (req, res) => {
     let jobKey = null;
     let printerInfo = null;
 
@@ -1216,7 +1243,8 @@ async function startApi(webContents) {
       const { data, totals, widthMM } = req.body;
 
       // Validate required fields
-      if (!printerInfo || !data || !totals || !widthMM) {
+      const gift = req.path === '/print-thermal-gift';
+      if (!printerInfo || !data || !Array.isArray(data.items) || (!gift && !totals) || !widthMM) {
         return res.status(400).json({
           error: 'Missing required fields: printer, data, totals, widthMM'
         });
@@ -1244,7 +1272,7 @@ async function startApi(webContents) {
       });
 
       // Build the receipt (generates ESC/POS commands in buffer)
-      await buildThermalReceipt(thermalPrinter, data, totals);
+      await buildThermalReceipt(thermalPrinter, data, totals, gift);
 
       // Step 2: Get the buffer WITHOUT executing (don't send to network yet)
       const buffer = await thermalPrinter.getBuffer();
@@ -1428,4 +1456,4 @@ function formatPrinterList(rawPrinters) {
   });
 }
 
-module.exports = { startApi, broadcastPrinterStatus, formatPrinterList };
+module.exports = { buildThermalReceipt, startApi, broadcastPrinterStatus, formatPrinterList };
