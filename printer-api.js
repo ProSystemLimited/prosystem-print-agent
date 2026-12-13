@@ -484,16 +484,17 @@ async function buildThermalReceipt(printer, data, totals, gift = false) {
   }
 
   // Customer
-  if (data.customer) {
+  const addr = [data.sendingAddress, data.shippingAddress, data.customer?.addresses?.[0]]
+    .find(a => a && (a.addressLine || a.area?.label || a.city?.label || a.zipcode || a.country));
+  if (data.customer || addr) {
     printer.drawLine();
     printer.println('CUSTOMER');
 
-    if (data.customer.name) printer.println(data.customer.name);
-    if (data.customer.phone) printer.println(`Phone: ${data.customer.phone}`);
-    if (data.customer.email) printer.println(`Email: ${data.customer.email}`);
+    if (data.customer?.name) printer.println(data.customer.name);
+    if (data.customer?.phone) printer.println(`Phone: ${data.customer.phone}`);
+    if (data.customer?.email) printer.println(`Email: ${data.customer.email}`);
 
-    if (data.customer.addresses?.length > 0) {
-      const addr = data.customer.addresses[0];
+    if (addr) {
       const addrParts = [
         addr?.addressLine,
         addr?.area?.label,
