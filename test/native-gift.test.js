@@ -19,6 +19,8 @@ try {
 for (const width of [32, 44]) {
   test('native gift and standard receipts at ' + width + ' columns', async () => {
     const sale = { invoiceNumber: 'T-1', createdAt: '2026-12-01T06:00:00Z',
+      customer: { addresses: [{ addressLine: 'Gulshan' }, { addressLine: 'Bashundhara' }] },
+      sendingAddress: { area: { label: 'Bashundhara' } },
       items: [{ itemName: 'Cake', quantity: 2, unitPrice: 3567 }],
       scheduledDelivery: '3 Dec 2026', helpline: '01790890770',
       notes: [{ visibleOnInvoice: true, text: 'Write Happy Birthday' }] };
@@ -40,6 +42,12 @@ for (const width of [32, 44]) {
     assert.match(gift, /Write Happy Birthday/);
     assert.doesNotMatch(gift, /Subtotal|TOTAL|Rate|Amount|3,567|7,134/);
     const standard = await render(false);
+    for (const receipt of [gift, standard]) {
+      assert.match(receipt, /Address: Bashundhara/);
+      assert.doesNotMatch(receipt, /Gulshan/);
+    }
+    delete sale.sendingAddress;
+    assert.match(await render(false), /Address: Gulshan/);
     assert.match(standard, /TOTAL/);
     assert.match(standard, /7,134/);
     assert.doesNotMatch(standard, /as gift/);
